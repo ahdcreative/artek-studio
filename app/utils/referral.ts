@@ -7,7 +7,10 @@ export type ReferralCampaign =
     | 'footer_link'
     | 'footer_agency'
     | 'clinic_banner'
-    | 'hero_cta';
+    | 'hero_cta'
+    | 'scrubs_boutique'
+    | 'scrubs_pdp'
+    | 'shift_kit';
 
 export const EXTERNAL_LINK_REL = 'noopener nofollow';
 export const AGENCY_LINK_REL = 'noopener';

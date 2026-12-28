@@ -3,7 +3,7 @@ import { useStudioSettings } from '~/composables/useStudioData';
 import type { Database } from '~/types/database.types';
 import type { StudioProject } from '~/types/studio.types';
 
-type AdminTabId = 'projects' | 'news' | 'settings';
+type AdminTabId = 'projects' | 'scrubs' | 'news' | 'settings';
 
 const supabase = useSupabaseClient<Database>();
 const user = useSupabaseUser();
@@ -27,6 +27,7 @@ const initialEditSlug = computed(() =>
 
 const adminTabs = computed<ReadonlyArray<{ id: AdminTabId; label: string }>>(() => [
   { id: 'projects', label: t('Mod Links & Status', 'Link Mod & Stato') },
+  { id: 'scrubs', label: t('Scrubs & Colors', 'Scrub & Colori') },
   { id: 'news', label: t('News & Patreon Sync', 'News & Sync Patreon') },
   { id: 'settings', label: t('Studio Settings', 'Impostazioni Studio') }
 ]);
@@ -77,7 +78,8 @@ async function refreshAll() {
     loadAllProjects(),
     refreshSettings(),
     refreshNuxtData('studio-projects'),
-    refreshNuxtData('studio-posts')
+    refreshNuxtData('studio-posts'),
+    refreshNuxtData('artek-scrubs-all')
   ]);
 }
 </script>
@@ -215,6 +217,11 @@ async function refreshAll() {
           v-if="activeTab === 'projects'"
           :projects="allProjects"
           :initial-search="initialEditSlug"
+          @updated="refreshAll"
+      />
+
+      <AdminScrubsTab
+          v-else-if="activeTab === 'scrubs'"
           @updated="refreshAll"
       />
 

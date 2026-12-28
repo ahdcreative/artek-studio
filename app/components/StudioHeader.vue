@@ -20,6 +20,7 @@ const brandName = computed(() => settings.value?.brand_name || 'Artek Medical');
 const navItems = computed(() => {
   const base = [
     { to: '/', label: t('Studio', 'Studio') },
+    { to: '/scrubs', label: t('Scrubs', 'Scrubs') },
     { to: '/catalog', label: t('Mod Catalog', 'Catalogo Mod') },
     { to: '/news', label: t('News', 'News') },
     { to: '/roadmap', label: t('Roadmap', 'Roadmap') }
