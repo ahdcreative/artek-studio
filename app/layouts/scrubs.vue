@@ -4,9 +4,34 @@ import { DEFAULT_CURSEFORGE_URL, DEFAULT_PATREON_URL } from '~/composables/useSt
 import { buildReferralUrl, EXTERNAL_LINK_REL } from '~/utils/referral';
 
 const route = useRoute();
+const supabase = useSupabaseClient();
 const { lang, toggleLang, t } = useLocale();
 const { data: settings } = useStudioSettings();
 const { items: shiftKit, drawerOpen, hydrate } = useShiftKit();
+
+const { data: scrubColorCount } = useAsyncData<number | null>('artek-scrubs-color-count', async () => {
+  const { count, error } = await (supabase as any)
+      .from('scrubs')
+      .select('id', { count: 'exact', head: true })
+      .eq('type', 'top')
+      .eq('is_published', true);
+  if (error || typeof count !== 'number') return null;
+  return count;
+});
+
+const announcementText = computed(() => {
+  const n = scrubColorCount.value;
+  if (n && n > 0) {
+    return t(
+        `ARTEK MEDICAL APPAREL · ${n} CLINICAL SCRUB COLORS + SHORT SLIM LAB COAT · 100% FREE FOR INZOI`,
+        `ARTEK MEDICAL APPAREL · ${n} COLORI CLINICI + CAMICE CORTO SLIM · 100% GRATIS PER INZOI`
+    );
+  }
+  return t(
+      'ARTEK MEDICAL APPAREL · CLINICAL SCRUB COLORS + SHORT SLIM LAB COAT · 100% FREE FOR INZOI',
+      'ARTEK MEDICAL APPAREL · COLORI CLINICI + CAMICE CORTO SLIM · 100% GRATIS PER INZOI'
+  );
+});
 
 const searchQuery = useState<string>('artek-scrubs-search', () => '');
 
@@ -31,14 +56,7 @@ const curseforgeStudioUrl = computed(() =>
     <!-- Top Editorial Announcement Bar -->
     <div class="bg-[#111111] px-4 py-2.5 text-center text-[11px] font-semibold tracking-[0.16em] text-white uppercase">
       <div class="mx-auto flex max-w-360 flex-wrap items-center justify-center gap-x-3 gap-y-1">
-        <span>
-          {{
-            t(
-                'ARTEK MEDICAL APPAREL · 35 CLINICAL SCRUB COLORS + SHORT SLIM LAB COAT · 100% FREE FOR INZOI',
-                'ARTEK MEDICAL APPAREL · 35 COLORI CLINICI + CAMICE CORTO SLIM · 100% GRATIS PER INZOI'
-            )
-          }}
-        </span>
+        <span>{{ announcementText }}</span>
         <NuxtLink
             to="/scrubs/lab-coat?color=OpticWhiteShort"
             class="underline underline-offset-4 transition hover:text-neutral-300"
