@@ -70,14 +70,14 @@ export const SCRUB_TYPE_LIST: ScrubTypeMeta[] = [
     navLabelIt: 'Casacche',
     titleEn: 'Artek Clinical Scrub Top',
     titleIt: 'Casacca Sanitaria Artek',
-    subtitleEn: 'Classic Untucked · Summer Tucked · Winter Tucked · Tailored Slim',
-    subtitleIt: 'Classica · Estiva Infilata · Invernale Infilata · Slim Sartoriale',
+    subtitleEn: 'Classic Untucked · Summer Tucked · Winter Tucked',
+    subtitleIt: 'Classica · Estiva Infilata · Invernale Infilata',
     descriptionEn:
-        'Hospital-grade V-neck scrub tops calibrated across our core and limited-edition clinical palette, with laser-aligned sleeve badge, crisp pocket stitching, and 4 tailored silhouettes for every season in inZOI.',
+        'Hospital-grade V-neck scrub tops calibrated across our core and limited-edition clinical palette, with laser-aligned sleeve badge, crisp pocket stitching, and 3 tailored silhouettes for every season in inZOI.',
     descriptionIt:
-        'Casacche mediche con scollo a V calibrate in tutta la nostra palette core ed edizioni limitate, etichetta sulla manica allineata al laser e 4 silhouette sartoriali per ogni stagione in inZOI.',
+        'Casacche mediche con scollo a V calibrate in tutta la nostra palette core ed edizioni limitate, etichetta sulla manica allineata al laser e 3 silhouette sartoriali per ogni stagione in inZOI.',
     defaultCurseforgeUrl: 'https://www.curseforge.com/inzoi/createzoi/medical-scrub-top',
-    specs: ['Core & Limited Shades', '4 Fits Included', '5 LODs', 'Zero Clipping'],
+    specs: ['Core & Limited Shades', '3 Fits Included', '5 LODs', 'Zero Clipping'],
     badgeEn: 'CORE + LIMITED',
     badgeIt: 'CORE + LIMITED'
   },
@@ -87,8 +87,8 @@ export const SCRUB_TYPE_LIST: ScrubTypeMeta[] = [
     navLabelIt: 'Pantaloni',
     titleEn: 'Artek Clinical Scrub Trousers',
     titleIt: 'Pantaloni Sanitari Artek',
-    subtitleEn: 'Cargo Jogger · Wide-Leg Cargo · High-Waist Wide-Leg',
-    subtitleIt: 'Jogger Cargo · Wide-Leg Cargo · Vita Alta Wide-Leg',
+    subtitleEn: 'Cargo Jogger · Classic Straight · High-Waist Wide-Leg',
+    subtitleIt: 'Jogger Cargo · Classic Straight · Vita Alta Wide-Leg',
     descriptionEn:
         'Three distinct medical trouser silhouettes featuring 3D dual cargo pockets, color-matched drawstrings, clean ankle cuff clearance for thick socks and clogs, and every matching clinical shade.',
     descriptionIt:

@@ -32,6 +32,15 @@ const coreVariants = computed(() => props.variants.filter((v) => v.edition === '
 const limitedVariants = computed(() => props.variants.filter((v) => v.edition === 'limited'));
 const gradientVariants = computed(() => props.variants.filter((v) => v.edition === 'gradient'));
 
+const FIT_PATH_SEGMENT: Record<string, string> = {
+  'Classic Untucked': '/classic/',
+  'Summer Tucked': '/summer-tucked/',
+  'Winter Tucked': '/winter-tucked/',
+  'Cargo Jogger': '/cargo-jogger/',
+  'Classic Straight': '/classic-straight/',
+  'High-Waist Wide-Leg': '/high-waist-wide/',
+};
+
 watch(
     [() => props.activeVariant?.id, () => route.query.fit],
     ([, qFit]) => {
@@ -46,9 +55,19 @@ watch(
     { immediate: true }
 );
 
+watch(activeFit, () => {
+  activeImageIdx.value = 0;
+});
+
 const activeImages = computed<string[]>(() => {
   const imgs = props.activeVariant?.images ?? [];
-  return imgs.length > 0 ? imgs : ['/scrubs/editorial/top-black-tucked.webp'];
+  if (imgs.length === 0) return ['/scrubs/editorial/top-black-tucked.webp'];
+  const seg = FIT_PATH_SEGMENT[activeFit.value];
+  if (seg) {
+    const matched = imgs.filter((url) => url.includes(seg));
+    if (matched.length > 0) return matched;
+  }
+  return imgs;
 });
 
 const currentMainImage = computed(
