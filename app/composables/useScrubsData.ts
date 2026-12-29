@@ -29,6 +29,7 @@ export interface ScrubRow {
 
 export interface ScrubSilhouette {
   id: string;
+  type: ScrubType;
   nameEn: string;
   nameIt: string;
   fitKey: string;
@@ -41,122 +42,8 @@ export interface ScrubSilhouette {
   shapeKind: 'collar' | 'leg';
   image: string;
   dotHex: string;
+  sortOrder: number;
 }
-
-const SUPABASE_STORAGE_BASE =
-    'https://ocdecyadzyawkreibjxn.supabase.co/storage/v1/object/public/previews/scrubs';
-
-export const SCRUB_SILHOUETTES: Partial<Record<ScrubType, ScrubSilhouette[]>> = {
-  top: [
-    {
-      id: 'classic',
-      nameEn: 'Artek Classic',
-      nameIt: 'Artek Classic',
-      fitKey: 'Classic Untucked',
-      pocketsEn: '1 Chest Pocket',
-      pocketsIt: '1 Taschino',
-      fitEn: 'Classic Untucked Fit',
-      fitIt: 'Taglio Classico Fuori',
-      shapeEn: 'V-Neck',
-      shapeIt: 'Scollo a V',
-      shapeKind: 'collar',
-      image: `${SUPABASE_STORAGE_BASE}/editorial/top-black-classic.webp`,
-      dotHex: '#141518'
-    },
-    {
-      id: 'summer-tucked',
-      nameEn: 'Artek Summer Tucked',
-      nameIt: 'Artek Estiva Infilata',
-      fitKey: 'Summer Tucked',
-      pocketsEn: '1 Chest Pocket',
-      pocketsIt: '1 Taschino',
-      fitEn: 'Tailored Tucked Fit',
-      fitIt: 'Taglio Infilato Estivo',
-      shapeEn: 'V-Neck · Lightweight',
-      shapeIt: 'Scollo a V · Leggera',
-      shapeKind: 'collar',
-      image: `${SUPABASE_STORAGE_BASE}/editorial/top-black-tucked.webp`,
-      dotHex: '#141518'
-    },
-    {
-      id: 'winter-tucked',
-      nameEn: 'Artek Winter Tucked',
-      nameIt: 'Artek Invernale Infilata',
-      fitKey: 'Winter Tucked',
-      pocketsEn: '1 Chest Pocket',
-      pocketsIt: '1 Taschino',
-      fitEn: 'Underscrub-Ready Fit',
-      fitIt: 'Calibrata per Sottocasacca',
-      shapeEn: 'V-Neck · Layered',
-      shapeIt: 'Scollo a V · Multistrato',
-      shapeKind: 'collar',
-      image: `${SUPABASE_STORAGE_BASE}/editorial/top-black-pose.webp`,
-      dotHex: '#141518'
-    },
-    {
-      id: 'tailored-slim',
-      nameEn: 'Artek Tailored Slim',
-      nameIt: 'Artek Slim Sartoriale',
-      fitKey: 'Tailored Slim',
-      pocketsEn: '1 Chest Pocket',
-      pocketsIt: '1 Taschino',
-      fitEn: 'Sculpted Jacket-Safe Fit',
-      fitIt: 'Taglio Slim Sotto Camice',
-      shapeEn: 'V-Neck · Sleeve Emblem',
-      shapeIt: 'Scollo a V · Dettaglio Manica',
-      shapeKind: 'collar',
-      image: `${SUPABASE_STORAGE_BASE}/editorial/top-black-side.webp`,
-      dotHex: '#141518'
-    }
-  ],
-  bottom: [
-    {
-      id: 'cargo-jogger',
-      nameEn: 'Artek Cargo Jogger',
-      nameIt: 'Artek Jogger Cargo',
-      fitKey: 'Cargo Jogger',
-      pocketsEn: '6 Pockets · Dual 3D Cargo',
-      pocketsIt: '6 Tasche · Doppio Cargo 3D',
-      fitEn: 'Classic Tapered Fit',
-      fitIt: 'Taglio Affusolato',
-      shapeEn: 'Jogger Ankle Cuff',
-      shapeIt: 'Polsino Caviglia Jogger',
-      shapeKind: 'leg',
-      image: `${SUPABASE_STORAGE_BASE}/pants/QuietNavy.webp`,
-      dotHex: '#25293b'
-    },
-    {
-      id: 'wide-leg-cargo',
-      nameEn: 'Artek Wide-Leg Cargo',
-      nameIt: 'Artek Wide-Leg Cargo',
-      fitKey: 'Wide-Leg Cargo',
-      pocketsEn: '6 Pockets · Dual 3D Cargo',
-      pocketsIt: '6 Tasche · Doppio Cargo 3D',
-      fitEn: 'Relaxed Clinical Fit',
-      fitIt: 'Vestibilità Morbida',
-      shapeEn: 'Wide-Leg Straight',
-      shapeIt: 'Gamba Larga Dritta',
-      shapeKind: 'leg',
-      image: `${SUPABASE_STORAGE_BASE}/pants/MaroonNoir.webp`,
-      dotHex: '#4f1d28'
-    },
-    {
-      id: 'high-waist-wide',
-      nameEn: 'Artek High-Waist Wide',
-      nameIt: 'Artek Vita Alta Wide-Leg',
-      fitKey: 'High-Waist Wide-Leg',
-      pocketsEn: '6 Pockets · Dual 3D Cargo',
-      pocketsIt: '6 Tasche · Doppio Cargo 3D',
-      fitEn: 'High-Rise Sculpted Fit',
-      fitIt: 'Vita Alta Sagomata',
-      shapeEn: 'Wide-Leg Full Drape',
-      shapeIt: 'Gamba Ampia Fluida',
-      shapeKind: 'leg',
-      image: `${SUPABASE_STORAGE_BASE}/pants/ForestFloor.webp`,
-      dotHex: '#274844'
-    }
-  ]
-};
 
 export interface ScrubTypeMeta {
   type: ScrubType;
@@ -308,6 +195,26 @@ function normalizeRow(raw: any): ScrubRow {
   };
 }
 
+function normalizeSilhouetteRow(raw: any): ScrubSilhouette {
+  return {
+    id: String(raw.id),
+    type: raw.type as ScrubType,
+    fitKey: String(raw.fit_key),
+    nameEn: String(raw.name_en),
+    nameIt: String(raw.name_it || raw.name_en),
+    pocketsEn: String(raw.pockets_en || ''),
+    pocketsIt: String(raw.pockets_it || raw.pockets_en || ''),
+    fitEn: String(raw.fit_en || ''),
+    fitIt: String(raw.fit_it || raw.fit_en || ''),
+    shapeEn: String(raw.shape_en || ''),
+    shapeIt: String(raw.shape_it || raw.shape_en || ''),
+    shapeKind: raw.shape_kind === 'leg' ? 'leg' : 'collar',
+    image: String(raw.image || ''),
+    dotHex: String(raw.dot_hex || '#141518'),
+    sortOrder: Number(raw.sort_order ?? 100)
+  };
+}
+
 export function useAllScrubs() {
   const supabase = useSupabaseClient();
   return useAsyncData<ScrubRow[]>('artek-scrubs-all', async () => {
@@ -343,6 +250,29 @@ export function useScrubsByType(typeRef: MaybeRef<ScrubType>) {
           return [];
         }
         return (data ?? []).map(normalizeRow);
+      },
+      { watch: [() => unref(typeRef)] }
+  );
+}
+
+export function useScrubSilhouettesByType(typeRef: MaybeRef<ScrubType>) {
+  const supabase = useSupabaseClient();
+  return useAsyncData<ScrubSilhouette[]>(
+      () => `artek-scrub-silhouettes-${unref(typeRef)}`,
+      async () => {
+        const currentType = unref(typeRef);
+        const { data, error } = await (supabase as any)
+            .from('scrub_silhouettes')
+            .select('*')
+            .eq('type', currentType)
+            .eq('is_published', true)
+            .order('sort_order', { ascending: true });
+
+        if (error) {
+          console.error(`Failed to load scrub_silhouettes (${currentType}):`, error.message);
+          return [];
+        }
+        return (data ?? []).map(normalizeSilhouetteRow);
       },
       { watch: [() => unref(typeRef)] }
   );

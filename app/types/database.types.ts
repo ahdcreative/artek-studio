@@ -515,6 +515,70 @@ export type Database = {
         }
         Relationships: []
       }
+      scrub_silhouettes: {
+        Row: {
+          created_at: string
+          dot_hex: string
+          fit_en: string
+          fit_it: string
+          fit_key: string
+          id: string
+          image: string
+          is_published: boolean
+          name_en: string
+          name_it: string
+          pockets_en: string
+          pockets_it: string
+          shape_en: string
+          shape_it: string
+          shape_kind: string
+          sort_order: number
+          type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dot_hex?: string
+          fit_en: string
+          fit_it: string
+          fit_key: string
+          id: string
+          image: string
+          is_published?: boolean
+          name_en: string
+          name_it: string
+          pockets_en: string
+          pockets_it: string
+          shape_en: string
+          shape_it: string
+          shape_kind?: string
+          sort_order?: number
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          dot_hex?: string
+          fit_en?: string
+          fit_it?: string
+          fit_key?: string
+          id?: string
+          image?: string
+          is_published?: boolean
+          name_en?: string
+          name_it?: string
+          pockets_en?: string
+          pockets_it?: string
+          shape_en?: string
+          shape_it?: string
+          shape_kind?: string
+          sort_order?: number
+          type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       scrubs: {
         Row: {
           color_hex: string

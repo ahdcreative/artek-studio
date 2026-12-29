@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import {
-  SCRUB_SILHOUETTES,
   SCRUB_TYPE_LIST,
   SCRUB_TYPE_MAP,
   useScrubsByType,
+  useScrubSilhouettesByType,
   type ScrubRow,
   type ScrubSilhouette,
   type ScrubType
@@ -24,8 +24,15 @@ const currentType = computed<ScrubType>(() => {
 });
 
 const meta = computed(() => SCRUB_TYPE_MAP[currentType.value]);
-const silhouettes = computed<ScrubSilhouette[]>(() => SCRUB_SILHOUETTES[currentType.value] ?? []);
-const { data: variants, pending } = await useScrubsByType(currentType);
+
+const [{ data: variants, pending: pendingVariants }, { data: silhouettesData, pending: pendingSilhouettes }] =
+    await Promise.all([
+      useScrubsByType(currentType),
+      useScrubSilhouettesByType(currentType)
+    ]);
+
+const pending = computed(() => pendingVariants.value || pendingSilhouettes.value);
+const silhouettes = computed<ScrubSilhouette[]>(() => silhouettesData.value ?? []);
 
 const isCollectionView = computed(
     () =>

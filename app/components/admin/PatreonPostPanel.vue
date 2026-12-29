@@ -59,7 +59,19 @@ const patreonPostId = computed(() =>
         : props.post.slug
 );
 
-function withEditorialOverride(raw: Json): Json {
+const isPatreonPrivate = computed(() => {
+  const meta = props.post.metadata;
+  if (meta && typeof meta === 'object' && !Array.isArray(meta)) {
+    return meta.patreon_is_public === false;
+  }
+  return false;
+});
+
+const isRestrictedPatreonPost = computed(
+    () => Boolean(props.post.is_paid) || isPatreonPrivate.value
+);
+
+function withEditorialOverride(raw: Json): Record<string, Json | undefined> {
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     return { ...raw, editorial_override: true };
   }
@@ -172,6 +184,12 @@ async function handleFileChange(event: Event) {
               class="rounded bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-rose-200"
           >
             Patreon Post
+          </span>
+          <span
+              v-if="isRestrictedPatreonPost"
+              class="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber-200"
+          >
+            {{ t('Paid / Patron-Only', 'A Pagamento / Riservato') }}
           </span>
           <span class="font-mono text-[10px] text-slate-400">
             {{ post.slug }}
@@ -315,6 +333,18 @@ async function handleFileChange(event: Event) {
           <span>{{ t('Visible on art3k.org', 'Visibile su art3k.org') }}</span>
         </label>
       </div>
+
+      <p
+          v-if="isRestrictedPatreonPost && isPublished"
+          class="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+      >
+        {{
+          t(
+              'Heads up: this post is marked as Paid / Patron-Only on Patreon. Keep "Visible on art3k.org" checked only if you intentionally want it public.',
+              'Attenzione: questo post è riservato ai supporter a pagamento su Patreon. Lascia "Visibile su art3k.org" attivo solo se vuoi davvero pubblicarlo.'
+          )
+        }}
+      </p>
     </div>
 
     <p v-if="errorMsg" class="mt-3 text-xs text-rose-300">{{ errorMsg }}</p>

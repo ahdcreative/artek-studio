@@ -7,7 +7,7 @@ import {
 } from '~/types/studio.types';
 
 export const DEFAULT_PATREON_URL = 'https://www.patreon.com/darkart3k';
-export const DEFAULT_CURSEFORGE_URL = 'https://www.curseforge.com/members/darkarteks/projects';
+export const DEFAULT_CURSEFORGE_URL = 'https://www.curseforge.com/members/darkartek/projects';
 
 export function formatPlainSummary(raw: string | null | undefined): string {
   if (!raw) return '';
