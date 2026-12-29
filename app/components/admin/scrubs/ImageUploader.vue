@@ -1,12 +1,19 @@
 <script setup lang="ts">
+import type { AnnotatedPhotoItem } from '~/components/admin/scrubs/ImagePhotoGrid.vue';
+import type { ScrubSilhouette, ScrubType } from '~/composables/useScrubsData';
 import {
+  buildScrubUploadFolder,
+  detectImageSilhouetteFolder,
+  extractScrubStoragePath,
+  moveScrubImageToFolder,
   removeScrubImageIfOwned,
   uploadScrubImages
 } from '~/utils/scrubImageUpload';
 
 const props = defineProps<{
-  folderPath: string;
-  storagePrefix: string;
+  garmentType: ScrubType;
+  colorKey: string;
+  silhouettes?: ScrubSilhouette[];
   disabled?: boolean;
 }>();
 
@@ -15,6 +22,7 @@ const images = defineModel<string[]>({ required: true });
 const emit = defineEmits<{
   'update:uploading': [value: boolean];
   uploaded: [count: number];
+  moved: [payload: { count: number; targetLabel: string }];
   error: [message: string];
 }>();
 
@@ -22,10 +30,106 @@ const supabase = useSupabaseClient();
 const { t } = useLocale();
 
 const uploading = ref(false);
-const isDragOver = ref(false);
+const moving = ref(false);
+const movingIdx = ref<number | null>(null);
 const autoCrop45 = ref(true);
 const convertToWebp = ref(true);
 const manualImageUrl = ref('');
+
+// '' = root folder ({type}/{ColorKey})
+const uploadSilhouetteId = ref('');
+// 'all' | '__root__' | silhouette.id
+const gridFilter = ref('all');
+const bulkTargetId = ref('');
+
+const silhouetteList = computed(() => props.silhouettes ?? []);
+const knownSilhouetteIds = computed(() => silhouetteList.value.map((s) => s.id));
+const isBusy = computed(() => uploading.value || moving.value || Boolean(props.disabled));
+
+watch(
+    [() => props.garmentType, silhouetteList],
+    ([, list]) => {
+      gridFilter.value = 'all';
+      const firstId = list[0]?.id ?? '';
+      if (!uploadSilhouetteId.value || !list.some((s) => s.id === uploadSilhouetteId.value)) {
+        uploadSilhouetteId.value = firstId;
+      }
+      if (!bulkTargetId.value || !list.some((s) => s.id === bulkTargetId.value)) {
+        bulkTargetId.value = firstId;
+      }
+    },
+    { immediate: true }
+);
+
+const activeUploadFolder = computed(() =>
+    buildScrubUploadFolder(
+        props.garmentType,
+        props.colorKey || 'Custom',
+        uploadSilhouetteId.value || null
+    )
+);
+
+const ownedPrefix = computed(() => `scrubs/${props.garmentType}/`);
+
+function silhouetteLabel(id: string | null): string {
+  if (!id) return 'ROOT';
+  const match = silhouetteList.value.find((s) => s.id.toLowerCase() === id.toLowerCase());
+  return match?.fitKey ?? id;
+}
+
+const annotatedImages = computed<AnnotatedPhotoItem[]>(() =>
+    images.value.map((url, globalIdx) => {
+      const storagePath = extractScrubStoragePath(url);
+      const isOwned = Boolean(storagePath && storagePath.startsWith(ownedPrefix.value));
+      const folder = isOwned
+          ? detectImageSilhouetteFolder(url, props.garmentType, knownSilhouetteIds.value)
+          : null;
+      return {
+        url,
+        globalIdx,
+        folder,
+        folderLabel: silhouetteLabel(folder),
+        isOwned
+      };
+    })
+);
+
+const movableRootImages = computed(() =>
+    annotatedImages.value.filter((item) => item.isOwned && item.folder === null)
+);
+
+const folderCounts = computed(() => {
+  const counts: Record<string, number> = { __root__: 0 };
+  for (const sil of silhouetteList.value) {
+    counts[sil.id] = 0;
+  }
+  for (const item of annotatedImages.value) {
+    if (!item.folder) {
+      counts.__root__ = (counts.__root__ ?? 0) + 1;
+    } else {
+      counts[item.folder] = (counts[item.folder] ?? 0) + 1;
+    }
+  }
+  return counts;
+});
+
+const visibleImages = computed(() => {
+  if (gridFilter.value === 'all') return annotatedImages.value;
+  if (gridFilter.value === '__root__') {
+    return annotatedImages.value.filter((item) => item.folder === null);
+  }
+  const needle = gridFilter.value.toLowerCase();
+  return annotatedImages.value.filter(
+      (item) => item.folder !== null && item.folder.toLowerCase() === needle
+  );
+});
+
+function selectUploadTarget(silId: string) {
+  uploadSilhouetteId.value = silId;
+  if (gridFilter.value !== 'all') {
+    gridFilter.value = silId || '__root__';
+  }
+}
 
 async function handleFiles(fileList: FileList | File[]) {
   uploading.value = true;
@@ -33,7 +137,7 @@ async function handleFiles(fileList: FileList | File[]) {
 
   const { uploadedUrls, errors } = await uploadScrubImages(
       supabase,
-      props.folderPath,
+      activeUploadFolder.value,
       fileList,
       {
         autoCrop45: autoCrop45.value,
@@ -62,19 +166,93 @@ async function handleFiles(fileList: FileList | File[]) {
   }
 }
 
-function handleFileInput(e: Event) {
-  const target = e.target as HTMLInputElement;
-  if (target.files && target.files.length > 0) {
-    handleFiles(target.files);
-    target.value = '';
+async function moveSingleImage(payload: { globalIdx: number; targetSilhouetteId: string }) {
+  const { globalIdx, targetSilhouetteId } = payload;
+  const currentUrl = images.value[globalIdx];
+  if (!currentUrl || isBusy.value) return;
+
+  const targetFolder = buildScrubUploadFolder(
+      props.garmentType,
+      props.colorKey || 'Custom',
+      targetSilhouetteId || null
+  );
+
+  moving.value = true;
+  movingIdx.value = globalIdx;
+  emit('update:uploading', true);
+
+  const result = await moveScrubImageToFolder(
+      supabase,
+      currentUrl,
+      targetFolder,
+      props.garmentType
+  );
+
+  moving.value = false;
+  movingIdx.value = null;
+  emit('update:uploading', false);
+
+  if (result.error) {
+    emit('error', result.error);
+    return;
+  }
+
+  if (result.moved && result.newUrl) {
+    const copy = [...images.value];
+    copy[globalIdx] = result.newUrl;
+    images.value = copy;
+    emit('moved', {
+      count: 1,
+      targetLabel: silhouetteLabel(targetSilhouetteId || null)
+    });
   }
 }
 
-function handleDrop(e: DragEvent) {
-  isDragOver.value = false;
-  if (props.disabled || uploading.value) return;
-  if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-    handleFiles(e.dataTransfer.files);
+async function moveAllRootImages() {
+  if (!bulkTargetId.value || movableRootImages.value.length === 0 || isBusy.value) return;
+
+  const targetFolder = buildScrubUploadFolder(
+      props.garmentType,
+      props.colorKey || 'Custom',
+      bulkTargetId.value
+  );
+
+  moving.value = true;
+  emit('update:uploading', true);
+
+  const copy = [...images.value];
+  const errors: string[] = [];
+  let movedCount = 0;
+
+  for (const item of movableRootImages.value) {
+    const result = await moveScrubImageToFolder(
+        supabase,
+        item.url,
+        targetFolder,
+        props.garmentType
+    );
+
+    if (result.error) {
+      errors.push(result.error);
+    } else if (result.moved && result.newUrl) {
+      copy[item.globalIdx] = result.newUrl;
+      movedCount += 1;
+    }
+  }
+
+  moving.value = false;
+  emit('update:uploading', false);
+
+  if (errors.length > 0) {
+    emit('error', errors.join(' | '));
+  }
+
+  if (movedCount > 0) {
+    images.value = copy;
+    emit('moved', {
+      count: movedCount,
+      targetLabel: silhouetteLabel(bulkTargetId.value)
+    });
   }
 }
 
@@ -87,185 +265,63 @@ function addManualUrl() {
   manualImageUrl.value = '';
 }
 
-function moveImage(idx: number, dir: -1 | 1) {
-  const target = idx + dir;
-  if (target < 0 || target >= images.value.length) return;
+function reorderVisibleImage(payload: { visibleIdx: number; dir: -1 | 1 }) {
+  const current = visibleImages.value[payload.visibleIdx];
+  const target = visibleImages.value[payload.visibleIdx + payload.dir];
+  if (!current || !target) return;
+
   const copy = [...images.value];
-  const [item] = copy.splice(idx, 1);
-  copy.splice(target, 0, item!);
+  const temp = copy[current.globalIdx]!;
+  copy[current.globalIdx] = copy[target.globalIdx]!;
+  copy[target.globalIdx] = temp;
   images.value = copy;
 }
 
-async function removeImage(idx: number) {
-  const url = images.value[idx];
+async function removeImage(globalIdx: number) {
+  const url = images.value[globalIdx];
   const copy = [...images.value];
-  copy.splice(idx, 1);
+  copy.splice(globalIdx, 1);
   images.value = copy;
 
-  await removeScrubImageIfOwned(supabase, url, props.storagePrefix);
+  await removeScrubImageIfOwned(supabase, url, props.garmentType);
 }
 </script>
 
 <template>
-  <div class="rounded-2xl border border-clinical-border bg-clinical-canvas/80 p-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h4 class="text-xs font-bold tracking-wider text-cyan-300 uppercase">
-          {{
-            t(
-                'HD Lookbook Photos (Supabase Storage: previews/scrubs/)',
-                'Foto HD Lookbook (Bucket Supabase: previews/scrubs/)'
-            )
-          }}
-        </h4>
-        <p class="mt-0.5 text-[11px] text-slate-400">
-          {{
-            t(
-                'Recommended poses: Front/Back (In Piedi 5) · Editorial (Posa per le Foto) · Side + Sleeve (Su una gamba sola). First image = main PDP cover.',
-                'Pose standard: Davanti/Dietro (In Piedi 5) · Posa per le Foto · Lato/+ Manica (Su una gamba sola). La 1ª foto è la copertina.'
-            )
-          }}
-        </p>
-      </div>
-      <span class="font-mono text-[11px] text-slate-400">
-        {{ images.length }} {{ t('photos', 'foto') }}
-      </span>
-    </div>
+  <div class="space-y-3 rounded-2xl border border-clinical-border bg-clinical-canvas/80 p-4">
+    <AdminScrubsImageDropzone
+        v-model:auto-crop45="autoCrop45"
+        v-model:convert-to-webp="convertToWebp"
+        :silhouettes="silhouetteList"
+        :upload-silhouette-id="uploadSilhouetteId"
+        :active-upload-folder="activeUploadFolder"
+        :folder-counts="folderCounts"
+        :total-photos="images.length"
+        :uploading="uploading"
+        :busy="isBusy"
+        @select-folder="selectUploadTarget"
+        @files="handleFiles"
+    />
 
-    <!-- Auto-crop 4:5 & WebP toggles -->
-    <div
-        class="mt-3 flex flex-wrap items-center gap-5 rounded-xl border border-clinical-border/60 bg-clinical-surface/60 px-3.5 py-2 text-[11px] text-slate-300"
-    >
-      <label class="inline-flex cursor-pointer items-center gap-2 font-semibold">
-        <input
-            v-model="autoCrop45"
-            type="checkbox"
-            class="h-3.5 w-3.5 rounded accent-cyan-500"
-        />
-        <span>
-          {{
-            t(
-                'Auto-crop 4:5 from 16:9 (strips "Uniforms" badge)',
-                'Auto-crop 4:5 da 16:9 (taglia via il badge "Uniforms")'
-            )
-          }}
-        </span>
-      </label>
-      <label class="inline-flex cursor-pointer items-center gap-2 font-semibold">
-        <input
-            v-model="convertToWebp"
-            type="checkbox"
-            class="h-3.5 w-3.5 rounded accent-cyan-500"
-        />
-        <span>
-          {{
-            t(
-                'Convert to HD WebP (q94) before upload',
-                'Converti in WebP HD (q94) prima dell\'upload'
-            )
-          }}
-        </span>
-      </label>
-    </div>
-
-    <!-- Drag & Drop Zone -->
-    <label
-        class="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition"
-        :class="
-        isDragOver
-          ? 'border-cyan-400 bg-cyan-500/10'
-          : 'border-slate-700 bg-clinical-surface/60 hover:border-cyan-500/60'
-      "
-        @dragover.prevent="isDragOver = true"
-        @dragleave.prevent="isDragOver = false"
-        @drop.prevent="handleDrop"
-    >
-      <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          multiple
-          class="hidden"
-          :disabled="uploading || disabled"
-          @change="handleFileInput"
-      />
-      <span class="text-xs font-bold text-white">
-        {{
-          uploading
-              ? t('Uploading to Supabase Storage...', 'Caricamento su Supabase Storage...')
-              : t(
-                  'Drop HD PNG / WebP / JPG screenshots here or click to browse',
-                  'Trascina qui gli screenshot HD (PNG / WebP / JPG) o clicca per selezionarli'
-              )
-        }}
-      </span>
-      <span class="mt-1 text-[11px] text-slate-400">
-        {{
-          t(
-              `Multi-file supported · Saved to previews/scrubs/${folderPath}/`,
-              `Multi-file supportato · Salvati in previews/scrubs/${folderPath}/`
-          )
-        }}
-      </span>
-    </label>
-
-    <!-- Uploaded Photos Grid with Reorder & Delete -->
-    <div v-if="images.length > 0" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div
-          v-for="(url, idx) in images"
-          :key="`${url}-${idx}`"
-          class="group relative overflow-hidden rounded-xl border border-clinical-border bg-clinical-surface"
-      >
-        <div class="relative aspect-4/5 w-full overflow-hidden bg-slate-900">
-          <img
-              :src="url"
-              :alt="`Photo ${idx + 1}`"
-              class="h-full w-full object-cover object-top"
-          />
-          <span
-              v-if="idx === 0"
-              class="absolute top-1.5 left-1.5 rounded bg-cyan-500 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-950 uppercase"
-          >
-            COVER
-          </span>
-          <span
-              class="absolute top-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[9px] text-white"
-          >
-            #{{ idx + 1 }}
-          </span>
-        </div>
-
-        <div class="flex items-center justify-between gap-1 p-1.5">
-          <div class="flex gap-1">
-            <button
-                type="button"
-                :disabled="idx === 0"
-                class="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-30"
-                @click="moveImage(idx, -1)"
-            >
-              ←
-            </button>
-            <button
-                type="button"
-                :disabled="idx === images.length - 1"
-                class="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-30"
-                @click="moveImage(idx, 1)"
-            >
-              →
-            </button>
-          </div>
-          <button
-              type="button"
-              class="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300 hover:bg-rose-500/35"
-              @click="removeImage(idx)"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-    </div>
+    <AdminScrubsImagePhotoGrid
+        v-model:grid-filter="gridFilter"
+        v-model:bulk-target-id="bulkTargetId"
+        :items="visibleImages"
+        :silhouettes="silhouetteList"
+        :folder-counts="folderCounts"
+        :total-photos="images.length"
+        :movable-root-count="movableRootImages.length"
+        :busy="isBusy"
+        :moving="moving"
+        :moving-idx="movingIdx"
+        @move-all-root="moveAllRootImages"
+        @move-single="moveSingleImage"
+        @reorder="reorderVisibleImage"
+        @remove="removeImage"
+    />
 
     <!-- Optional manual URL input -->
-    <div class="mt-3 flex gap-2">
+    <div class="flex gap-2">
       <input
           v-model="manualImageUrl"
           type="url"

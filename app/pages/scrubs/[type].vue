@@ -25,11 +25,13 @@ const currentType = computed<ScrubType>(() => {
 
 const meta = computed(() => SCRUB_TYPE_MAP[currentType.value]);
 
-const [{ data: variants, pending: pendingVariants }, { data: silhouettesData, pending: pendingSilhouettes }] =
-    await Promise.all([
-      useScrubsByType(currentType),
-      useScrubSilhouettesByType(currentType)
-    ]);
+const [
+  { data: variants, pending: pendingVariants },
+  { data: silhouettesData, pending: pendingSilhouettes }
+] = await Promise.all([
+  useScrubsByType(currentType),
+  useScrubSilhouettesByType(currentType)
+]);
 
 const pending = computed(() => pendingVariants.value || pendingSilhouettes.value);
 const silhouettes = computed<ScrubSilhouette[]>(() => silhouettesData.value ?? []);
@@ -144,6 +146,7 @@ useSeoMeta({
           v-else
           :type="currentType"
           :meta="meta"
+          :silhouettes="silhouettes"
           :variants="variants ?? []"
           :active-variant="activeVariant"
           @select-color="handleSelectColor"

@@ -2,17 +2,23 @@
 import {
   isIconAsset,
   type ScrubRow,
+  type ScrubSilhouette,
   type ScrubType,
   type ScrubTypeMeta
 } from '~/composables/useScrubsData';
 import { DEFAULT_CURSEFORGE_URL, DEFAULT_PATREON_URL } from '~/composables/useStudioData';
 import { buildReferralUrl, EXTERNAL_LINK_REL } from '~/utils/referral';
+import { slugifySilhouetteId } from '~/utils/scrubImageUpload';
+
+const FALLBACK_IMAGE =
+    'https://ocdecyadzyawkreibjxn.supabase.co/storage/v1/object/public/previews/scrubs/editorial/top-black-tucked.webp';
 
 const props = defineProps<{
   type: ScrubType;
   meta: ScrubTypeMeta;
   variants: ScrubRow[];
   activeVariant: ScrubRow | null;
+  silhouettes?: ScrubSilhouette[];
 }>();
 
 const emit = defineEmits<{
@@ -20,6 +26,7 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
+const router = useRouter();
 const { lang, t } = useLocale();
 const { data: settings } = useStudioSettings();
 const { addItem, hasItem, drawerOpen } = useShiftKit();
@@ -32,22 +39,41 @@ const coreVariants = computed(() => props.variants.filter((v) => v.edition === '
 const limitedVariants = computed(() => props.variants.filter((v) => v.edition === 'limited'));
 const gradientVariants = computed(() => props.variants.filter((v) => v.edition === 'gradient'));
 
-const FIT_PATH_SEGMENT: Record<string, string> = {
-  'Classic Untucked': '/classic/',
-  'Summer Tucked': '/summer-tucked/',
-  'Winter Tucked': '/winter-tucked/',
-  'Cargo Jogger': '/cargo-jogger/',
-  'Classic Straight': '/classic-straight/',
-  'High-Waist Wide-Leg': '/high-waist-wide/',
-};
+const dynamicSubtitle = computed(() => {
+  const list = props.silhouettes ?? [];
+  if (list.length > 0) {
+    return list
+        .map((s) => {
+          const label = lang.value === 'it' ? s.nameIt : s.nameEn;
+          return label.replace(/^Artek\s+/i, '').trim() || s.fitKey;
+        })
+        .join(' · ');
+  }
+  return lang.value === 'it' ? props.meta.subtitleIt : props.meta.subtitleEn;
+});
+
+const activeSilhouette = computed<ScrubSilhouette | null>(() => {
+  if (!activeFit.value) return null;
+  const needle = activeFit.value.trim().toLowerCase();
+  return (
+      (props.silhouettes ?? []).find(
+          (s) => s.fitKey.trim().toLowerCase() === needle || s.id.trim().toLowerCase() === needle
+      ) ?? null
+  );
+});
 
 watch(
     [() => props.activeVariant?.id, () => route.query.fit],
     ([, qFit]) => {
       activeImageIdx.value = 0;
       const fits = props.activeVariant?.fits ?? [];
-      if (typeof qFit === 'string' && fits.includes(qFit)) {
-        activeFit.value = qFit;
+      const matchedFit =
+          typeof qFit === 'string'
+              ? fits.find((f) => f.toLowerCase() === qFit.trim().toLowerCase())
+              : undefined;
+
+      if (matchedFit) {
+        activeFit.value = matchedFit;
       } else if (!fits.includes(activeFit.value)) {
         activeFit.value = fits[0] ?? '';
       }
@@ -59,14 +85,31 @@ watch(activeFit, () => {
   activeImageIdx.value = 0;
 });
 
+function selectFit(fit: string) {
+  activeFit.value = fit;
+  if (route.query.fit !== fit) {
+    router.replace({ query: { ...route.query, fit } });
+  }
+}
+
 const activeImages = computed<string[]>(() => {
   const imgs = props.activeVariant?.images ?? [];
-  if (imgs.length === 0) return ['/scrubs/editorial/top-black-tucked.webp'];
-  const seg = FIT_PATH_SEGMENT[activeFit.value];
-  if (seg) {
-    const matched = imgs.filter((url) => url.includes(seg));
+  if (imgs.length === 0) return [FALLBACK_IMAGE];
+
+  const candidates = new Set<string>();
+  if (activeSilhouette.value?.id) {
+    candidates.add(`/${activeSilhouette.value.id.toLowerCase()}/`);
+  }
+  if (activeFit.value) {
+    const slug = slugifySilhouetteId(activeFit.value);
+    if (slug) candidates.add(`/${slug}/`);
+  }
+
+  for (const seg of candidates) {
+    const matched = imgs.filter((url) => url.toLowerCase().includes(seg));
     if (matched.length > 0) return matched;
   }
+
   return imgs;
 });
 
@@ -97,7 +140,8 @@ function handleShiftKitClick() {
     titleEn: props.meta.titleEn,
     titleIt: props.meta.titleIt,
     colorKey: props.activeVariant.color_key,
-    colorName: lang.value === 'it' ? props.activeVariant.color_name_it : props.activeVariant.color_name,
+    colorName:
+        lang.value === 'it' ? props.activeVariant.color_name_it : props.activeVariant.color_name,
     colorHex: props.activeVariant.color_hex,
     secondaryHex: props.activeVariant.secondary_hex,
     image: currentMainImage.value,
@@ -224,7 +268,7 @@ const patreonUrl = computed(() =>
         {{ lang === 'it' ? meta.titleIt : meta.titleEn }}
       </h1>
       <p class="mt-1 text-xs font-medium text-neutral-500">
-        {{ lang === 'it' ? meta.subtitleIt : meta.subtitleEn }}
+        {{ dynamicSubtitle }}
       </p>
 
       <div class="mt-2.5 flex items-baseline gap-2.5">
@@ -302,7 +346,7 @@ const patreonUrl = computed(() =>
                 ? 'border-[#111111] bg-[#111111] text-white'
                 : 'border-neutral-300 bg-white text-neutral-800 hover:border-[#111111]'
             "
-              @click="activeFit = fit"
+              @click="selectFit(fit)"
           >
             {{ fit }}
           </button>
