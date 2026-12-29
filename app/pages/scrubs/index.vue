@@ -9,19 +9,9 @@ definePageMeta({
   layout: 'scrubs'
 });
 
+const SITE_URL = 'https://art3k.org';
 const { lang } = useLocale();
 const { data: allScrubs } = await useAllScrubs();
-
-useSeoMeta({
-  title: () =>
-      lang.value === 'it'
-          ? 'Artek Medical Apparel — Scrub, Camici & Calzature per inZOI'
-          : 'Artek Medical Apparel — Clinical Scrubs, Lab Coats & Footwear for inZOI',
-  description: () =>
-      lang.value === 'it'
-          ? 'Esplora tutti i colori clinici della collezione Artek Medical per inZOI: casacche, pantaloni, sottocasacche seamless, camici medici e zoccoli sanitari gratuiti su CurseForge.'
-          : 'Explore all calibrated clinical scrub shades, tailored open & short lab coats, seamless underscrubs, ward fleece, and medical clogs for inZOI — 100% free on CurseForge.'
-});
 
 const rowsByType = computed<Record<ScrubType, ScrubRow[]>>(() => {
   const map: Record<ScrubType, ScrubRow[]> = {
@@ -57,6 +47,59 @@ const heroRightImage = computed(() => {
       blackTop?.images[0] ||
       '/scrubs/editorial/hero-lifestyle-right.webp'
   );
+});
+
+function toAbsoluteUrl(raw: string | undefined | null): string | undefined {
+  const clean = raw?.trim();
+  if (!clean) return undefined;
+  if (/^https?:\/\//i.test(clean)) return clean;
+  return `${SITE_URL}${clean.startsWith('/') ? clean : `/${clean}`}`;
+}
+
+const pageTitle = computed(() => {
+  const count = paletteColors.value.length;
+  if (lang.value === 'it') {
+    return count > 0
+        ? `Artek Medical Apparel — ${count} Colori Scrub, Camici & Calzature per inZOI`
+        : 'Artek Medical Apparel — Scrub, Camici & Calzature per inZOI';
+  }
+  return count > 0
+      ? `Artek Medical Apparel — ${count} Clinical Scrub Colors, Lab Coats & Footwear for inZOI`
+      : 'Artek Medical Apparel — Clinical Scrubs, Lab Coats & Footwear for inZOI';
+});
+
+const pageDescription = computed(() => {
+  const count = paletteColors.value.length;
+  return lang.value === 'it'
+      ? `Esplora tutti i ${count || ''} colori clinici della collezione Artek Medical per inZOI: casacche, pantaloni, sottocasacche seamless, camici medici e zoccoli sanitari — 100% gratis su CurseForge.`.replace(/\s+/g, ' ')
+      : `Explore all ${count || ''} calibrated clinical scrub shades, tailored open & short lab coats, seamless underscrubs, ward fleece, and medical clogs for inZOI — 100% free on CurseForge.`.replace(/\s+/g, ' ');
+});
+
+const ogImage = computed(() =>
+    toAbsoluteUrl(heroLeftImage.value || heroRightImage.value)
+);
+
+const ogImageAlt = computed(() =>
+    lang.value === 'it'
+        ? 'Collezione Artek Medical Apparel per inZOI — camici, scrub e calzature sanitarie'
+        : 'Artek Medical Apparel collection for inZOI — clinical scrubs, lab coats and footwear'
+);
+
+useSeoMeta({
+  title: pageTitle,
+  description: pageDescription,
+  ogSiteName: 'Artek Medical',
+  ogType: 'website',
+  ogTitle: pageTitle,
+  ogDescription: pageDescription,
+  ogUrl: `${SITE_URL}/scrubs`,
+  ogImage,
+  ogImageAlt,
+  twitterCard: 'summary_large_image',
+  twitterTitle: pageTitle,
+  twitterDescription: pageDescription,
+  twitterImage: ogImage,
+  themeColor: '#0891b2'
 });
 
 function scrollToSection(id: string) {

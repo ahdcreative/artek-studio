@@ -34,6 +34,7 @@ const [
 ]);
 
 const pending = computed(() => pendingVariants.value || pendingSilhouettes.value);
+const variantsList = computed<ScrubRow[]>(() => variants.value ?? []);
 const silhouettes = computed<ScrubSilhouette[]>(() => silhouettesData.value ?? []);
 
 const isCollectionView = computed(
@@ -45,7 +46,7 @@ const isCollectionView = computed(
 const activeColorKey = ref('');
 
 const activeVariant = computed<ScrubRow | null>(() => {
-  const list = variants.value ?? [];
+  const list = variantsList.value;
   if (list.length === 0) return null;
   const found = list.find(
       (v) => v.color_key.toLowerCase() === activeColorKey.value.toLowerCase()
@@ -54,9 +55,8 @@ const activeVariant = computed<ScrubRow | null>(() => {
 });
 
 watch(
-    [variants, () => route.query.color],
-    ([list, qColor]) => {
-      const items = list ?? [];
+    [variantsList, () => route.query.color],
+    ([items, qColor]) => {
       if (items.length === 0) return;
       if (typeof qColor === 'string' && qColor.trim()) {
         const match = items.find(
@@ -81,18 +81,13 @@ function handleSelectColor(v: ScrubRow) {
   router.replace({ query: { ...route.query, color: v.color_key } });
 }
 
-useSeoMeta({
-  title: () => {
-    const base = lang.value === 'it' ? meta.value.titleIt : meta.value.titleEn;
-    if (isCollectionView.value) return `${base} · Artek Medical`;
-    const colName =
-        lang.value === 'it'
-            ? activeVariant.value?.color_name_it
-            : activeVariant.value?.color_name;
-    return colName ? `${base} — ${colName} · Artek Medical` : `${base} · Artek Medical`;
-  },
-  description: () =>
-      lang.value === 'it' ? meta.value.descriptionIt : meta.value.descriptionEn
+useScrubSeo({
+  type: currentType,
+  meta,
+  variants: variantsList,
+  silhouettes,
+  activeVariant,
+  isCollectionView
 });
 </script>
 
@@ -139,7 +134,7 @@ useSeoMeta({
           :type="currentType"
           :meta="meta"
           :silhouettes="silhouettes"
-          :variants="variants ?? []"
+          :variants="variantsList"
       />
 
       <ScrubsProductDetail
@@ -147,7 +142,7 @@ useSeoMeta({
           :type="currentType"
           :meta="meta"
           :silhouettes="silhouettes"
-          :variants="variants ?? []"
+          :variants="variantsList"
           :active-variant="activeVariant"
           @select-color="handleSelectColor"
       />
