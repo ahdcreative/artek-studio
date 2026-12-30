@@ -1,5 +1,5 @@
 import { serverSupabaseClient } from '#supabase/server';
-import type { Database } from "~/types/database.types";
+import type { Database } from '~/types/database.types';
 
 interface SitemapImage {
     loc: string;
@@ -11,19 +11,89 @@ interface SitemapUrlEntry {
     lastmod?: string;
     changefreq?: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
     priority?: number;
-    images?: SitemapImage[]
+    images?: SitemapImage[];
 }
 
 export default defineEventHandler(async (event): Promise<SitemapUrlEntry[]> => {
-    const supabase = await serverSupabaseClient<Database>(event)
-    const { data: projects } = await supabase
-        .from('projects')
-        .select('slug, title, updated_at, preview_url, status')
-        .eq('is_published', true)
-        .order('updated_at', {ascending: false});
+    const supabase = await serverSupabaseClient<Database>(event);
 
-    const urls: SitemapUrlEntry[] = [];
+    const [{ data: projects }, { data: scrubs }, { data: silhouettes }] = await Promise.all([
+        supabase
+            .from('projects')
+            .select('slug, title, updated_at, preview_url, status')
+            .eq('is_published', true)
+            .order('updated_at', { ascending: false }),
+        (supabase as any)
+            .from('scrubs')
+            .select('type, images, updated_at')
+            .eq('is_published', true)
+            .order('sort_order', { ascending: true }),
+        (supabase as any)
+            .from('scrub_silhouettes')
+            .select('id, type, name_en, image, updated_at')
+            .eq('is_published', true)
+            .order('sort_order', { ascending: true })
+    ]);
 
+    const urls: SitemapUrlEntry[] = [
+        {
+            loc: '/scrubs',
+            changefreq: 'weekly',
+            priority: 1.0
+        }
+    ];
+
+    // Categorie scrub canoniche (/scrubs/top, /scrubs/bottom, ...)
+    const typeMeta = new Map<string, { lastmod?: string; image?: string }>();
+    for (const row of (scrubs ?? []) as Array<{
+        type: string;
+        images?: string[];
+        updated_at?: string;
+    }>) {
+        const existing = typeMeta.get(row.type) ?? {};
+        if (!existing.image && Array.isArray(row.images) && row.images[0]) {
+            existing.image = row.images[0];
+        }
+        if (row.updated_at && (!existing.lastmod || row.updated_at > existing.lastmod)) {
+            existing.lastmod = row.updated_at;
+        }
+        typeMeta.set(row.type, existing);
+    }
+
+    for (const [type, info] of typeMeta.entries()) {
+        const entry: SitemapUrlEntry = {
+            loc: `/scrubs/${type}`,
+            lastmod: info.lastmod,
+            changefreq: 'weekly',
+            priority: 0.9
+        };
+        if (info.image) {
+            entry.images = [{ loc: info.image, title: `Artek Medical ${type}` }];
+        }
+        urls.push(entry);
+    }
+
+    // Modelli / Silhouette canonici (/scrubs/bottom/high-waist-wide-leg, ...)
+    for (const sil of (silhouettes ?? []) as Array<{
+        id: string;
+        type: string;
+        name_en?: string;
+        image?: string;
+        updated_at?: string;
+    }>) {
+        const entry: SitemapUrlEntry = {
+            loc: `/scrubs/${sil.type}/${sil.id}`,
+            lastmod: sil.updated_at,
+            changefreq: 'weekly',
+            priority: 0.85
+        };
+        if (sil.image) {
+            entry.images = [{ loc: sil.image, title: sil.name_en || sil.id }];
+        }
+        urls.push(entry);
+    }
+
+    // Progetti / Mods esistenti
     for (const project of projects ?? []) {
         const entry: SitemapUrlEntry = {
             loc: `/mods/${project.slug}`,
@@ -33,7 +103,7 @@ export default defineEventHandler(async (event): Promise<SitemapUrlEntry[]> => {
         };
 
         if (project.preview_url) {
-           entry.images = [{ loc: project.preview_url, title: project.title }];
+            entry.images = [{ loc: project.preview_url, title: project.title }];
         }
 
         urls.push(entry);
@@ -42,4 +112,4 @@ export default defineEventHandler(async (event): Promise<SitemapUrlEntry[]> => {
     setResponseHeader(event, 'Cache-Control', 'public, max-age=3600, s-maxage=3600');
 
     return urls;
-})
+});

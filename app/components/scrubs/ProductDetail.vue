@@ -19,14 +19,14 @@ const props = defineProps<{
   variants: ScrubRow[];
   activeVariant: ScrubRow | null;
   silhouettes?: ScrubSilhouette[];
+  activeFitKey?: string | null;
 }>();
 
 const emit = defineEmits<{
   'select-color': [variant: ScrubRow];
+  'select-fit': [fit: string];
 }>();
 
-const route = useRoute();
-const router = useRouter();
 const { lang, t } = useLocale();
 const { data: settings } = useStudioSettings();
 const { addItem, hasItem, drawerOpen } = useShiftKit();
@@ -63,13 +63,13 @@ const activeSilhouette = computed<ScrubSilhouette | null>(() => {
 });
 
 watch(
-    [() => props.activeVariant?.id, () => route.query.fit],
-    ([, qFit]) => {
+    [() => props.activeVariant?.id, () => props.activeFitKey],
+    ([, propFit]) => {
       activeImageIdx.value = 0;
       const fits = props.activeVariant?.fits ?? [];
       const matchedFit =
-          typeof qFit === 'string'
-              ? fits.find((f) => f.toLowerCase() === qFit.trim().toLowerCase())
+          typeof propFit === 'string' && propFit.trim()
+              ? fits.find((f) => f.toLowerCase() === propFit.trim().toLowerCase())
               : undefined;
 
       if (matchedFit) {
@@ -87,9 +87,7 @@ watch(activeFit, () => {
 
 function selectFit(fit: string) {
   activeFit.value = fit;
-  if (route.query.fit !== fit) {
-    router.replace({ query: { ...route.query, fit } });
-  }
+  emit('select-fit', fit);
 }
 
 const activeImages = computed<string[]>(() => {

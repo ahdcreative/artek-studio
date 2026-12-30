@@ -6,8 +6,8 @@ import {
     type ScrubType
 } from '~/composables/useScrubsData';
 import { detectImageSilhouetteFolder } from '~/utils/scrubImageUpload';
+import { buildScrubAbsoluteUrl, SCRUBS_SITE_URL } from '~/utils/scrubUrls';
 
-const SITE_URL = 'https://art3k.org';
 const DEFAULT_THEME_COLOR = '#0891b2';
 
 interface UseScrubSeoOptions {
@@ -15,38 +15,28 @@ interface UseScrubSeoOptions {
     meta: ComputedRef<(typeof SCRUB_TYPE_MAP)[ScrubType]>;
     variants: ComputedRef<ScrubRow[]>;
     silhouettes: ComputedRef<ScrubSilhouette[]>;
+    activeSilhouette: ComputedRef<ScrubSilhouette | null>;
     activeVariant: ComputedRef<ScrubRow | null>;
     isCollectionView: ComputedRef<boolean>;
+    hasExplicitColor: ComputedRef<boolean>;
 }
 
 function toAbsoluteUrl(raw: string | undefined | null): string | undefined {
     const clean = raw?.trim();
     if (!clean) return undefined;
     if (/^https?:\/\//i.test(clean)) return clean;
-    return `${SITE_URL}${clean.startsWith('/') ? clean : `/${clean}`}`;
+    return `${SCRUBS_SITE_URL}${clean.startsWith('/') ? clean : `/${clean}`}`;
 }
 
 export function useScrubSeo(options: UseScrubSeoOptions) {
-    const route = useRoute();
     const { lang } = useLocale();
 
     const knownSilhouetteIds = computed(() => options.silhouettes.value.map((s) => s.id));
 
-    const activeSilhouette = computed<ScrubSilhouette | null>(() => {
-        const rawFit = route.query.fit;
-        if (typeof rawFit !== 'string' || !rawFit.trim()) return null;
-        const needle = rawFit.trim().toLowerCase();
-        return (
-            options.silhouettes.value.find(
-                (s) => s.fitKey.toLowerCase() === needle || s.id.toLowerCase() === needle
-            ) ?? null
-        );
-    });
-
     const ogImage = computed<string | undefined>(() => {
         const type = options.type.value;
         const variant = options.activeVariant.value;
-        const sil = activeSilhouette.value;
+        const sil = options.activeSilhouette.value;
 
         if (!options.isCollectionView.value && variant) {
             if (sil) {
@@ -68,37 +58,53 @@ export function useScrubSeo(options: UseScrubSeoOptions) {
         );
     });
 
+    // Canonical sempre sul padre: Categoria -> Categoria, Modello/Colore -> Modello padre (o Categoria se senza modelli)
+    const canonicalUrl = computed(() => {
+        if (options.isCollectionView.value) {
+            return buildScrubAbsoluteUrl(options.type.value);
+        }
+        return buildScrubAbsoluteUrl(
+            options.type.value,
+            options.activeSilhouette.value?.id ?? null,
+            null
+        );
+    });
+
+    // og:url punta all'URL esatto condiviso (incluso il colore) per anteprime social mirate
     const shareUrl = computed(() => {
-        const params = new URLSearchParams();
-        if (activeSilhouette.value) {
-            params.set('fit', activeSilhouette.value.fitKey);
+        if (options.isCollectionView.value) {
+            return buildScrubAbsoluteUrl(options.type.value);
         }
-        if (!options.isCollectionView.value && options.activeVariant.value) {
-            params.set('color', options.activeVariant.value.color_key);
-        }
-        const qs = params.toString();
-        return `${SITE_URL}/scrubs/${options.type.value}${qs ? `?${qs}` : ''}`;
+        return buildScrubAbsoluteUrl(
+            options.type.value,
+            options.activeSilhouette.value?.id ?? null,
+            options.hasExplicitColor.value ? (options.activeVariant.value?.color_key ?? null) : null
+        );
     });
 
     const pageTitle = computed(() => {
         const isIt = lang.value === 'it';
         const base = isIt ? options.meta.value.titleIt : options.meta.value.titleEn;
+        const count = options.variants.value.length;
 
         if (options.isCollectionView.value) {
-            const count = options.variants.value.length;
             const suffix = count > 0 ? ` (${count} ${isIt ? 'Colori' : 'Colors'})` : '';
             return `${base}${suffix} · Artek Medical`;
         }
 
         const variant = options.activeVariant.value;
         const colorName = isIt ? variant?.color_name_it : variant?.color_name;
-        const fitLabel = activeSilhouette.value?.fitKey;
+        const fitLabel = options.activeSilhouette.value?.fitKey;
 
-        if (colorName && fitLabel) {
+        if (options.hasExplicitColor.value && colorName && fitLabel) {
             return `${base} — ${colorName} · ${fitLabel} | Artek Medical`;
         }
-        if (colorName) {
+        if (options.hasExplicitColor.value && colorName) {
             return `${base} — ${colorName} · Artek Medical`;
+        }
+        if (fitLabel) {
+            const suffix = count > 0 ? ` (${count} ${isIt ? 'Colori' : 'Colors'})` : '';
+            return `${base} — ${fitLabel}${suffix} · Artek Medical`;
         }
         return `${base} · Artek Medical`;
     });
@@ -118,22 +124,29 @@ export function useScrubSeo(options: UseScrubSeoOptions) {
         }
 
         const variant = options.activeVariant.value;
-        const colorName = isIt ? variant?.color_name_it : variant?.color_name;
+        const colorName = options.hasExplicitColor.value
+            ? isIt
+                ? variant?.color_name_it
+                : variant?.color_name
+            : undefined;
+        const fitLabel = options.activeSilhouette.value?.fitKey;
         const fitsList = variant?.fits.length ? variant.fits.join(', ') : '';
 
         return isIt
             ? [
+                fitLabel,
                 colorName,
                 colorCount > 0 ? `${colorCount} colori clinici` : '',
-                fitsList,
+                !fitLabel ? fitsList : '',
                 '100% Gratis per inZOI su Artek Medical.'
             ]
                 .filter(Boolean)
                 .join(' · ')
             : [
+                fitLabel,
                 colorName,
                 colorCount > 0 ? `${colorCount} clinical colors` : '',
-                fitsList,
+                !fitLabel ? fitsList : '',
                 '100% Free for inZOI on Artek Medical.'
             ]
                 .filter(Boolean)
@@ -145,14 +158,24 @@ export function useScrubSeo(options: UseScrubSeoOptions) {
         const base = isIt ? options.meta.value.titleIt : options.meta.value.titleEn;
         const variant = options.activeVariant.value;
         const colorName = isIt ? variant?.color_name_it : variant?.color_name;
-        return colorName ? `${base} — ${colorName} (inZOI CC)` : `${base} (inZOI CC)`;
+        const fitLabel = options.activeSilhouette.value?.fitKey;
+        const details = [fitLabel, colorName].filter(Boolean).join(' · ');
+        return details ? `${base} — ${details} (inZOI CC)` : `${base} (inZOI CC)`;
     });
 
     const embedThemeColor = computed(() => {
-        if (!options.isCollectionView.value && options.activeVariant.value?.color_hex) {
+        if (
+            !options.isCollectionView.value &&
+            options.hasExplicitColor.value &&
+            options.activeVariant.value?.color_hex
+        ) {
             return options.activeVariant.value.color_hex;
         }
         return DEFAULT_THEME_COLOR;
+    });
+
+    useHead({
+        link: [{ rel: 'canonical', href: canonicalUrl }]
     });
 
     useSeoMeta({
