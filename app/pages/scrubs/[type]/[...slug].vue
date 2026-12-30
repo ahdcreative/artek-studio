@@ -13,7 +13,8 @@ import { slugifySilhouetteId } from '~/utils/scrubImageUpload';
 import {
   buildScrubPath,
   findSilhouetteBySegment,
-  findVariantBySegment
+  findVariantBySegment,
+  getSilhouetteUrlSlug
 } from '~/utils/scrubUrls';
 
 definePageMeta({
@@ -55,24 +56,6 @@ function findDefaultSilhouetteForVariant(variant: ScrubRow | null): ScrubSilhoue
   return silhouettes.value[0] ?? null;
 }
 
-// Redirect 301 automatico dai vecchi URL con ?fit=...&color=... ai nuovi path puliti
-const rawQueryFit = typeof route.query.fit === 'string' ? route.query.fit.trim() : '';
-const rawQueryColor = typeof route.query.color === 'string' ? route.query.color.trim() : '';
-
-if (rawQueryFit || rawQueryColor) {
-  const qSil = findSilhouetteBySegment(silhouettes.value, rawQueryFit);
-  const qVar = findVariantBySegment(variantsList.value, rawQueryColor);
-  const resolvedSil = qSil ?? (qVar ? findDefaultSilhouetteForVariant(qVar) : null);
-
-  const cleanTarget = buildScrubPath(
-      currentType.value,
-      resolvedSil?.id ?? null,
-      qVar?.color_key ?? null
-  );
-
-  await navigateTo(cleanTarget, { redirectCode: 301, replace: true });
-}
-
 const slugSegments = computed<string[]>(() => {
   const raw = route.params.slug;
   if (Array.isArray(raw)) return raw.filter(Boolean);
@@ -100,6 +83,62 @@ const parsedRoute = computed<{
 
   return { silhouette: null, variant: null };
 });
+
+function getRedirectTarget(): string | null {
+  // 1. Vecchi URL con ?fit=...&color=...
+  const rawFit = typeof route.query.fit === 'string' ? route.query.fit.trim() : '';
+  const rawColor = typeof route.query.color === 'string' ? route.query.color.trim() : '';
+  if (rawFit || rawColor) {
+    const qSil = findSilhouetteBySegment(silhouettes.value, rawFit);
+    const qVar = findVariantBySegment(variantsList.value, rawColor);
+    const resolvedSil = qSil ?? (qVar ? findDefaultSilhouetteForVariant(qVar) : null);
+
+    return buildScrubPath(
+        currentType.value,
+        getSilhouetteUrlSlug(resolvedSil),
+        qVar?.color_key ?? null
+    );
+  }
+
+  // 2. Vecchi slug DB (es. /wide-leg-cargo -> /classic-straight)
+  const matchedSil = parsedRoute.value.silhouette;
+  const expectedSilSlug = getSilhouetteUrlSlug(matchedSil);
+  const currentSeg0 = slugSegments.value[0]?.toLowerCase();
+  if (matchedSil && expectedSilSlug && currentSeg0 && currentSeg0 !== expectedSilSlug) {
+    return buildScrubPath(
+        currentType.value,
+        expectedSilSlug,
+        parsedRoute.value.variant?.color_key ?? null
+    );
+  }
+
+  return null;
+}
+
+// Redirect 301 automatico lato server / accesso diretto
+const initialRedirect = getRedirectTarget();
+if (initialRedirect && initialRedirect !== route.fullPath) {
+  await navigateTo(initialRedirect, { redirectCode: 301, replace: true });
+}
+
+// Redirect client-side reattivo
+watch(
+    [
+      () => route.query.fit,
+      () => route.query.color,
+      () => route.params.slug,
+      pending,
+      silhouettes,
+      variantsList
+    ],
+    () => {
+      if (pending.value) return;
+      const target = getRedirectTarget();
+      if (target && target !== route.fullPath) {
+        router.replace(target);
+      }
+    }
+);
 
 const isCollectionView = computed(
     () =>
@@ -144,14 +183,16 @@ function handleSelectColor(v: ScrubRow) {
   ) {
     targetSil = findDefaultSilhouetteForVariant(v);
   }
-  router.replace(buildScrubPath(currentType.value, targetSil?.id ?? null, v.color_key));
+  router.replace(
+      buildScrubPath(currentType.value, getSilhouetteUrlSlug(targetSil), v.color_key)
+  );
 }
 
 function handleSelectFit(fit: string) {
   const sil = findSilhouetteBySegment(silhouettes.value, fit);
-  const silId = sil?.id ?? slugifySilhouetteId(fit);
+  const silSlug = getSilhouetteUrlSlug(sil) ?? (slugifySilhouetteId(fit) || null);
   const colorKey = hasExplicitColor.value ? activeVariant.value?.color_key : null;
-  router.replace(buildScrubPath(currentType.value, silId || null, colorKey));
+  router.replace(buildScrubPath(currentType.value, silSlug, colorKey));
 }
 
 useScrubSeo({
@@ -195,7 +236,7 @@ useScrubSeo({
           <span>·</span>
           <NuxtLink
               v-if="hasExplicitColor"
-              :to="buildScrubPath(currentType, activeSilhouette.id)"
+              :to="buildScrubPath(currentType, getSilhouetteUrlSlug(activeSilhouette))"
               class="underline-offset-2 hover:text-[#111111] hover:underline"
           >
             {{ activeSilhouette.fitKey }}

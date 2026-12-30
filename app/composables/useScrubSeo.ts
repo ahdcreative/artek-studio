@@ -6,7 +6,11 @@ import {
     type ScrubType
 } from '~/composables/useScrubsData';
 import { detectImageSilhouetteFolder } from '~/utils/scrubImageUpload';
-import { buildScrubAbsoluteUrl, SCRUBS_SITE_URL } from '~/utils/scrubUrls';
+import {
+    buildScrubAbsoluteUrl,
+    getSilhouetteUrlSlug,
+    SCRUBS_SITE_URL
+} from '~/utils/scrubUrls';
 
 const DEFAULT_THEME_COLOR = '#0891b2';
 
@@ -31,7 +35,15 @@ function toAbsoluteUrl(raw: string | undefined | null): string | undefined {
 export function useScrubSeo(options: UseScrubSeoOptions) {
     const { lang } = useLocale();
 
-    const knownSilhouetteIds = computed(() => options.silhouettes.value.map((s) => s.id));
+    const knownSilhouetteFolders = computed(() => {
+        const ids = new Set<string>();
+        for (const s of options.silhouettes.value) {
+            if (s.id) ids.add(s.id);
+            const fitSlug = getSilhouetteUrlSlug(s);
+            if (fitSlug) ids.add(fitSlug);
+        }
+        return Array.from(ids);
+    });
 
     const ogImage = computed<string | undefined>(() => {
         const type = options.type.value;
@@ -40,9 +52,12 @@ export function useScrubSeo(options: UseScrubSeoOptions) {
 
         if (!options.isCollectionView.value && variant) {
             if (sil) {
+                const targetFolders = new Set(
+                    [sil.id.toLowerCase(), getSilhouetteUrlSlug(sil)?.toLowerCase()].filter(Boolean)
+                );
                 const matched = variant.images.find((url) => {
-                    const folder = detectImageSilhouetteFolder(url, type, knownSilhouetteIds.value);
-                    return folder !== null && folder.toLowerCase() === sil.id.toLowerCase();
+                    const folder = detectImageSilhouetteFolder(url, type, knownSilhouetteFolders.value);
+                    return folder !== null && targetFolders.has(folder.toLowerCase());
                 });
                 if (matched) return toAbsoluteUrl(matched);
             }
@@ -65,7 +80,7 @@ export function useScrubSeo(options: UseScrubSeoOptions) {
         }
         return buildScrubAbsoluteUrl(
             options.type.value,
-            options.activeSilhouette.value?.id ?? null,
+            getSilhouetteUrlSlug(options.activeSilhouette.value),
             null
         );
     });
@@ -77,7 +92,7 @@ export function useScrubSeo(options: UseScrubSeoOptions) {
         }
         return buildScrubAbsoluteUrl(
             options.type.value,
-            options.activeSilhouette.value?.id ?? null,
+            getSilhouetteUrlSlug(options.activeSilhouette.value),
             options.hasExplicitColor.value ? (options.activeVariant.value?.color_key ?? null) : null
         );
     });

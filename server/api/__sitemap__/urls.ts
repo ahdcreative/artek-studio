@@ -14,6 +14,14 @@ interface SitemapUrlEntry {
     images?: SitemapImage[];
 }
 
+function slugifySegment(raw: string): string {
+    return raw
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+}
+
 export default defineEventHandler(async (event): Promise<SitemapUrlEntry[]> => {
     const supabase = await serverSupabaseClient<Database>(event);
 
@@ -30,7 +38,7 @@ export default defineEventHandler(async (event): Promise<SitemapUrlEntry[]> => {
             .order('sort_order', { ascending: true }),
         (supabase as any)
             .from('scrub_silhouettes')
-            .select('id, type, name_en, image, updated_at')
+            .select('id, type, fit_key, name_en, image, updated_at')
             .eq('is_published', true)
             .order('sort_order', { ascending: true })
     ]);
@@ -73,22 +81,26 @@ export default defineEventHandler(async (event): Promise<SitemapUrlEntry[]> => {
         urls.push(entry);
     }
 
-    // Modelli / Silhouette canonici (/scrubs/bottom/high-waist-wide-leg, ...)
+    // Modelli / Silhouette canonici (/scrubs/bottom/classic-straight, ...)
     for (const sil of (silhouettes ?? []) as Array<{
         id: string;
         type: string;
+        fit_key?: string;
         name_en?: string;
         image?: string;
         updated_at?: string;
     }>) {
+        const slug = slugifySegment(sil.fit_key || sil.id);
+        if (!slug) continue;
+
         const entry: SitemapUrlEntry = {
-            loc: `/scrubs/${sil.type}/${sil.id}`,
+            loc: `/scrubs/${sil.type}/${slug}`,
             lastmod: sil.updated_at,
             changefreq: 'weekly',
             priority: 0.85
         };
         if (sil.image) {
-            entry.images = [{ loc: sil.image, title: sil.name_en || sil.id }];
+            entry.images = [{ loc: sil.image, title: sil.name_en || sil.fit_key || sil.id }];
         }
         urls.push(entry);
     }

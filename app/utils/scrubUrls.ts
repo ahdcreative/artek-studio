@@ -13,14 +13,21 @@ export function toColorSlug(raw: string): string {
         .replace(/^-+|-+$/g, '');
 }
 
+export function getSilhouetteUrlSlug(
+    sil: Pick<ScrubSilhouette, 'id' | 'fitKey'> | null | undefined
+): string | null {
+    if (!sil) return null;
+    return slugifySilhouetteId(sil.fitKey || sil.id) || null;
+}
+
 export function buildScrubPath(
     type: ScrubType,
-    silhouetteId?: string | null,
+    silhouetteSlug?: string | null,
     colorKey?: string | null
 ): string {
     const parts: string[] = ['/scrubs', type];
-    if (silhouetteId) {
-        const silSlug = slugifySilhouetteId(silhouetteId);
+    if (silhouetteSlug) {
+        const silSlug = slugifySilhouetteId(silhouetteSlug);
         if (silSlug) parts.push(silSlug);
     }
     if (colorKey) {
@@ -32,10 +39,10 @@ export function buildScrubPath(
 
 export function buildScrubAbsoluteUrl(
     type: ScrubType,
-    silhouetteId?: string | null,
+    silhouetteSlug?: string | null,
     colorKey?: string | null
 ): string {
-    return `${SCRUBS_SITE_URL}${buildScrubPath(type, silhouetteId, colorKey)}`;
+    return `${SCRUBS_SITE_URL}${buildScrubPath(type, silhouetteSlug, colorKey)}`;
 }
 
 export function findSilhouetteBySegment(
@@ -50,10 +57,10 @@ export function findSilhouetteBySegment(
     return (
         silhouettes.find(
             (s) =>
-                s.id.toLowerCase() === lower ||
-                s.id.toLowerCase() === slug ||
                 s.fitKey.trim().toLowerCase() === lower ||
-                slugifySilhouetteId(s.fitKey) === slug
+                slugifySilhouetteId(s.fitKey) === slug ||
+                s.id.toLowerCase() === lower ||
+                s.id.toLowerCase() === slug
         ) ?? null
     );
 }
