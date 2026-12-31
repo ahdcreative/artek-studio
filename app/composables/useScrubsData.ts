@@ -255,6 +255,23 @@ export function useScrubsByType(typeRef: MaybeRef<ScrubType>) {
   );
 }
 
+export function useAllScrubSilhouettes() {
+  const supabase = useSupabaseClient();
+  return useAsyncData<ScrubSilhouette[]>('artek-scrub-silhouettes-all', async () => {
+    const { data, error } = await (supabase as any)
+        .from('scrub_silhouettes')
+        .select('*')
+        .eq('is_published', true)
+        .order('sort_order', { ascending: true });
+
+    if (error) {
+      console.error('Failed to load scrub_silhouettes:', error.message);
+      return [];
+    }
+    return (data ?? []).map(normalizeSilhouetteRow);
+  });
+}
+
 export function useScrubSilhouettesByType(typeRef: MaybeRef<ScrubType>) {
   const supabase = useSupabaseClient();
   return useAsyncData<ScrubSilhouette[]>(

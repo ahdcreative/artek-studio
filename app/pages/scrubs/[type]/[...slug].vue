@@ -210,7 +210,7 @@ useScrubSeo({
 <template>
   <div>
     <!-- Breadcrumbs -->
-    <div class="mx-auto max-w-[1440px] px-4 pt-5 pb-3 sm:px-6 lg:px-10">
+    <div class="mx-auto max-w-360 px-4 pt-5 pb-3 sm:px-6 lg:px-10">
       <nav class="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
         <NuxtLink to="/" class="underline-offset-2 hover:text-[#111111] hover:underline">
           ArtekMedical
@@ -256,7 +256,7 @@ useScrubSeo({
     </div>
 
     <!-- Main Content -->
-    <main class="mx-auto max-w-[1440px] px-4 pb-20 sm:px-6 lg:px-10">
+    <main class="mx-auto max-w-360 px-4 pb-20 sm:px-6 lg:px-10">
       <div v-if="pending" class="py-24 text-center text-sm text-neutral-500">
         {{ t('Loading clinical collection...', 'Caricamento collezione clinica...') }}
       </div>
@@ -269,17 +269,25 @@ useScrubSeo({
           :variants="variantsList"
       />
 
-      <ScrubsProductDetail
-          v-else
-          :type="currentType"
-          :meta="meta"
-          :silhouettes="silhouettes"
-          :variants="variantsList"
-          :active-variant="activeVariant"
-          :active-fit-key="activeSilhouette?.fitKey ?? null"
-          @select-color="handleSelectColor"
-          @select-fit="handleSelectFit"
-      />
+      <template v-else>
+        <ScrubsProductDetail
+            :type="currentType"
+            :meta="meta"
+            :silhouettes="silhouettes"
+            :variants="variantsList"
+            :active-variant="activeVariant"
+            :active-fit-key="activeSilhouette?.fitKey ?? null"
+            @select-color="handleSelectColor"
+            @select-fit="handleSelectFit"
+        />
+
+        <ScrubsWearItWith
+            :current-type="currentType"
+            :active-color-key="activeVariant?.color_key ?? null"
+            :active-variant="activeVariant"
+            :active-silhouette="activeSilhouette"
+        />
+      </template>
     </main>
   </div>
 </template>

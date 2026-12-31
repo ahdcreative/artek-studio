@@ -58,7 +58,7 @@ const curseforgeStudioUrl = computed(() =>
       <div class="mx-auto flex max-w-360 flex-wrap items-center justify-center gap-x-3 gap-y-1">
         <span>{{ announcementText }}</span>
         <NuxtLink
-            to="/scrubs/lab-coat?color=OpticWhiteShort"
+            to="/scrubs/lab-coat/optic-white-short"
             class="underline underline-offset-4 transition hover:text-neutral-300"
         >
           {{ t('EXPLORE LAB COAT', 'SCOPRI IL CAMICE') }}

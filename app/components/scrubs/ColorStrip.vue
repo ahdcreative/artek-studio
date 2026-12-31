@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { isIconAsset, type ScrubRow } from '~/composables/useScrubsData';
+import { buildScrubPath } from '~/utils/scrubUrls';
 
 const props = defineProps<{
   colors: ScrubRow[];
@@ -20,6 +21,10 @@ const visibleColors = computed(() => {
 
 function scrollColorStrip(dir: -1 | 1) {
   colorStripRef.value?.scrollBy({ left: dir * 560, behavior: 'smooth' });
+}
+
+function getColorUrl(color: ScrubRow): string {
+  return buildScrubPath(color.type, color.fits[0] ?? null, color.color_key);
 }
 </script>
 
@@ -89,7 +94,7 @@ function scrollColorStrip(dir: -1 | 1) {
         <NuxtLink
             v-for="color in visibleColors"
             :key="color.id"
-            :to="`/scrubs/top?color=${color.color_key}`"
+            :to="getColorUrl(color)"
             class="group flex w-33 shrink-0 flex-col text-left focus:outline-none sm:w-36"
         >
           <div

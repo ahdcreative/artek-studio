@@ -18,7 +18,7 @@ const { t } = useLocale();
     <div class="mx-auto grid max-w-[1440px] grid-cols-1 items-center lg:grid-cols-12">
       <!-- Left Tall Editorial Portrait -->
       <NuxtLink
-          to="/scrubs/lab-coat?color=OpticWhiteShort"
+          to="/scrubs/lab-coat/optic-white-short"
           class="group relative aspect-4/5 w-full overflow-hidden bg-[#e9e9e7] lg:col-span-5 lg:aspect-auto lg:h-160"
       >
         <NuxtImg
@@ -98,7 +98,7 @@ const { t } = useLocale();
 
       <!-- Right Dynamic Action Editorial Portrait -->
       <NuxtLink
-          to="/scrubs/top?color=Black"
+          to="/scrubs/top/black"
           class="group hidden h-160 w-full overflow-hidden bg-[#ececeb] lg:col-span-3 lg:block"
       >
         <NuxtImg

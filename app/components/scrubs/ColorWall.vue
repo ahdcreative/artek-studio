@@ -2,6 +2,7 @@
 import { isIconAsset, type ScrubRow } from '~/composables/useScrubsData';
 import { DEFAULT_CURSEFORGE_URL } from '~/composables/useStudioData';
 import { buildReferralUrl, EXTERNAL_LINK_REL } from '~/utils/referral';
+import { buildScrubPath } from '~/utils/scrubUrls';
 
 defineProps<{
   colors: ScrubRow[];
@@ -12,6 +13,10 @@ const { lang, t } = useLocale();
 const curseforgeStudioUrl = computed(() =>
     buildReferralUrl(DEFAULT_CURSEFORGE_URL, 'scrubs_boutique', 'curseforge-all')
 );
+
+function getColorUrl(color: ScrubRow): string {
+  return buildScrubPath(color.type, color.fits[0] ?? null, color.color_key);
+}
 </script>
 
 <template>
@@ -59,7 +64,7 @@ const curseforgeStudioUrl = computed(() =>
         <NuxtLink
             v-for="color in colors"
             :key="color.id"
-            :to="`/scrubs/top?color=${color.color_key}`"
+            :to="getColorUrl(color)"
             class="group overflow-hidden rounded-xl border border-neutral-200 bg-white text-left transition hover:-translate-y-0.5 hover:border-[#111111] hover:shadow-md"
         >
           <div

@@ -5,6 +5,7 @@ import {
   type ScrubRow,
   type ScrubTypeMeta
 } from '~/composables/useScrubsData';
+import { buildScrubPath } from '~/utils/scrubUrls';
 
 const props = defineProps<{
   meta: ScrubTypeMeta;
@@ -45,8 +46,8 @@ const isInKit = computed(() =>
     hasItem(props.meta.type, activeVariant.value.color_key)
 );
 
-const pdpTo = computed(
-    () => `/scrubs/${props.meta.type}?color=${activeVariant.value.color_key}`
+const pdpTo = computed(() =>
+    buildScrubPath(props.meta.type, null, activeVariant.value.color_key)
 );
 
 function handleKitClick() {

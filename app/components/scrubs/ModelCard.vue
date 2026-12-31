@@ -6,6 +6,7 @@ import {
   type ScrubType,
   type ScrubTypeMeta
 } from '~/composables/useScrubsData';
+import { buildScrubPath, getSilhouetteUrlSlug } from '~/utils/scrubUrls';
 
 const props = defineProps<{
   type: ScrubType;
@@ -19,18 +20,13 @@ const props = defineProps<{
 
 const { lang, t } = useLocale();
 
-const pdpTo = computed(() => {
-  const query: Record<string, string> = {
-    fit: props.silhouette.fitKey
-  };
-  if (props.targetColor?.color_key) {
-    query.color = props.targetColor.color_key;
-  }
-  return {
-    path: `/scrubs/${props.type}`,
-    query
-  };
-});
+const pdpTo = computed(() =>
+    buildScrubPath(
+        props.type,
+        getSilhouetteUrlSlug(props.silhouette),
+        props.isColorFiltered ? (props.targetColor?.color_key ?? null) : null
+    )
+);
 
 const displayColorName = computed(() => {
   if (!props.targetColor) return '';
