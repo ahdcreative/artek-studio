@@ -34,14 +34,18 @@ const paletteColors = computed<ScrubRow[]>(() => rowsByType.value.top);
 const totalSkus = computed(() => (allScrubs.value ?? []).length);
 
 const heroLeftImage = computed(() => {
-  const shortCoat = rowsByType.value['lab-coat'].find(
-      (r) => r.color_key === 'OpticWhiteShort'
-  );
+  const labCoats = rowsByType.value['lab-coat'];
+  const shortCoat =
+      labCoats.find((r) => r.color_key === 'OpticWhiteShort' && r.images.length > 0) ??
+      labCoats.find((r) => r.images.length > 0);
   return shortCoat?.images[0] || '/scrubs/editorial/short-coat-hero.webp';
 });
 
 const heroRightImage = computed(() => {
-  const blackTop = rowsByType.value.top.find((r) => r.color_key === 'Black');
+  const tops = rowsByType.value.top;
+  const blackTop =
+      tops.find((r) => r.color_key === 'Black' && r.images.length > 0) ??
+      tops.find((r) => r.images.length > 0);
   return (
       blackTop?.images[4] ||
       blackTop?.images[0] ||

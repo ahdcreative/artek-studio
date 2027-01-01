@@ -6,18 +6,20 @@ import { buildReferralUrl, EXTERNAL_LINK_REL } from '~/utils/referral';
 const route = useRoute();
 const supabase = useSupabaseClient();
 const { lang, toggleLang, t } = useLocale();
-const { data: settings } = useStudioSettings();
 const { items: shiftKit, drawerOpen, hydrate } = useShiftKit();
 
-const { data: scrubColorCount } = useAsyncData<number | null>('artek-scrubs-color-count', async () => {
-  const { count, error } = await (supabase as any)
-      .from('scrubs')
-      .select('id', { count: 'exact', head: true })
-      .eq('type', 'top')
-      .eq('is_published', true);
-  if (error || typeof count !== 'number') return null;
-  return count;
-});
+const [{ data: settings }, { data: scrubColorCount }] = await Promise.all([
+  useStudioSettings(),
+  useAsyncData<number | null>('artek-scrubs-color-count', async () => {
+    const { count, error } = await (supabase as any)
+        .from('scrubs')
+        .select('id', { count: 'exact', head: true })
+        .eq('type', 'top')
+        .eq('is_published', true);
+    if (error || typeof count !== 'number') return null;
+    return count;
+  })
+]);
 
 const announcementText = computed(() => {
   const n = scrubColorCount.value;
