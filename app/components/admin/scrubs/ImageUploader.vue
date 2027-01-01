@@ -23,6 +23,7 @@ const emit = defineEmits<{
   'update:uploading': [value: boolean];
   uploaded: [count: number];
   moved: [payload: { count: number; targetLabel: string }];
+  'cover-updated': [payload: { silhouetteId: string; silhouetteLabel: string; url: string }];
   error: [message: string];
 }>();
 
@@ -32,6 +33,7 @@ const { t } = useLocale();
 const uploading = ref(false);
 const moving = ref(false);
 const movingIdx = ref<number | null>(null);
+const settingCoverIdx = ref<number | null>(null);
 const autoCrop45 = ref(true);
 const convertToWebp = ref(true);
 const manualImageUrl = ref('');
@@ -44,7 +46,9 @@ const bulkTargetId = ref('');
 
 const silhouetteList = computed(() => props.silhouettes ?? []);
 const knownSilhouetteIds = computed(() => silhouetteList.value.map((s) => s.id));
-const isBusy = computed(() => uploading.value || moving.value || Boolean(props.disabled));
+const isBusy = computed(
+    () => uploading.value || moving.value || settingCoverIdx.value !== null || Boolean(props.disabled)
+);
 
 watch(
     [() => props.garmentType, silhouetteList],
@@ -77,6 +81,10 @@ function silhouetteLabel(id: string | null): string {
   return match?.fitKey ?? id;
 }
 
+function stripQuery(u?: string | null): string {
+  return (u || '').split('?')[0] || '';
+}
+
 const annotatedImages = computed<AnnotatedPhotoItem[]>(() =>
     images.value.map((url, globalIdx) => {
       const storagePath = extractScrubStoragePath(url);
@@ -84,12 +92,19 @@ const annotatedImages = computed<AnnotatedPhotoItem[]>(() =>
       const folder = isOwned
           ? detectImageSilhouetteFolder(url, props.garmentType, knownSilhouetteIds.value)
           : null;
+      const sil = folder
+          ? silhouetteList.value.find((s) => s.id.toLowerCase() === folder.toLowerCase())
+          : undefined;
+      const isSilhouetteCover = Boolean(
+          sil && sil.image && stripQuery(sil.image) === stripQuery(url)
+      );
       return {
         url,
         globalIdx,
         folder,
         folderLabel: silhouetteLabel(folder),
-        isOwned
+        isOwned,
+        isSilhouetteCover
       };
     })
 );
@@ -277,6 +292,38 @@ function reorderVisibleImage(payload: { visibleIdx: number; dir: -1 | 1 }) {
   images.value = copy;
 }
 
+async function setAsSilhouetteCover(globalIdx: number) {
+  const item = annotatedImages.value.find((x) => x.globalIdx === globalIdx);
+  if (!item || !item.folder || isBusy.value) return;
+
+  settingCoverIdx.value = globalIdx;
+  const { error } = await (supabase as any)
+      .from('scrub_silhouettes')
+      .update({
+        image: item.url,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', item.folder);
+
+  settingCoverIdx.value = null;
+
+  if (error) {
+    emit('error', error.message);
+    return;
+  }
+
+  await Promise.all([
+    refreshNuxtData(`artek-scrub-silhouettes-${props.garmentType}`),
+    refreshNuxtData('artek-scrub-silhouettes-all')
+  ]);
+
+  emit('cover-updated', {
+    silhouetteId: item.folder,
+    silhouetteLabel: item.folderLabel,
+    url: item.url
+  });
+}
+
 async function removeImage(globalIdx: number) {
   const url = images.value[globalIdx];
   const copy = [...images.value];
@@ -314,8 +361,10 @@ async function removeImage(globalIdx: number) {
         :busy="isBusy"
         :moving="moving"
         :moving-idx="movingIdx"
+        :setting-cover-idx="settingCoverIdx"
         @move-all-root="moveAllRootImages"
         @move-single="moveSingleImage"
+        @set-cover="setAsSilhouetteCover"
         @reorder="reorderVisibleImage"
         @remove="removeImage"
     />

@@ -17,6 +17,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   saved: [payload: { id: string; type: ScrubType }];
+  'cover-updated': [];
   deleted: [];
   reset: [];
 }>();
@@ -145,6 +146,19 @@ async function handlePhotosMoved(payload: { count: number; targetLabel: string }
   );
 }
 
+function handleCoverUpdated(payload: {
+  silhouetteId: string;
+  silhouetteLabel: string;
+  url: string;
+}) {
+  errorMessage.value = '';
+  emit('cover-updated');
+  statusMessage.value = t(
+      `Updated "${payload.silhouetteLabel}" category cover live on art3k.org/scrubs/${form.value.type}!`,
+      `Copertina "${payload.silhouetteLabel}" aggiornata live su art3k.org/scrubs/${form.value.type}!`
+  );
+}
+
 function handleReset() {
   statusMessage.value = '';
   errorMessage.value = '';
@@ -266,6 +280,7 @@ async function deleteColor() {
           @update:uploading="uploading = $event"
           @uploaded="handlePhotosUploaded"
           @moved="handlePhotosMoved"
+          @cover-updated="handleCoverUpdated"
           @error="errorMessage = $event"
       />
 

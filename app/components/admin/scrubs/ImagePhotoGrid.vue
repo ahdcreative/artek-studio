@@ -7,6 +7,7 @@ export interface AnnotatedPhotoItem {
   folder: string | null;
   folderLabel: string;
   isOwned: boolean;
+  isSilhouetteCover: boolean;
 }
 
 defineProps<{
@@ -18,6 +19,7 @@ defineProps<{
   busy: boolean;
   moving: boolean;
   movingIdx: number | null;
+  settingCoverIdx: number | null;
 }>();
 
 const gridFilter = defineModel<string>('gridFilter', { required: true });
@@ -26,6 +28,7 @@ const bulkTargetId = defineModel<string>('bulkTargetId', { required: true });
 const emit = defineEmits<{
   'move-all-root': [];
   'move-single': [payload: { globalIdx: number; targetSilhouetteId: string }];
+  'set-cover': [globalIdx: number];
   reorder: [payload: { visibleIdx: number; dir: -1 | 1 }];
   remove: [globalIdx: number];
 }>();
@@ -144,9 +147,12 @@ const { t } = useLocale();
           :can-move-right="visIdx < items.length - 1"
           :busy="busy"
           :is-moving="movingIdx === item.globalIdx"
+          :is-silhouette-cover="item.isSilhouetteCover"
+          :is-setting-cover="settingCoverIdx === item.globalIdx"
           @move-folder="
           emit('move-single', { globalIdx: item.globalIdx, targetSilhouetteId: $event })
         "
+          @set-cover="emit('set-cover', item.globalIdx)"
           @reorder="emit('reorder', { visibleIdx: visIdx, dir: $event })"
           @remove="emit('remove', item.globalIdx)"
       />

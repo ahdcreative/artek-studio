@@ -12,10 +12,13 @@ defineProps<{
   canMoveRight: boolean;
   busy: boolean;
   isMoving: boolean;
+  isSilhouetteCover?: boolean;
+  isSettingCover?: boolean;
 }>();
 
 const emit = defineEmits<{
   'move-folder': [targetSilhouetteId: string];
+  'set-cover': [];
   reorder: [dir: -1 | 1];
   remove: [];
 }>();
@@ -39,7 +42,13 @@ function handleFolderChange(e: Event) {
           class="h-full w-full object-cover object-top"
       />
       <span
-          v-if="globalIdx === 0"
+          v-if="isSilhouetteCover"
+          class="absolute top-1.5 left-1.5 rounded bg-emerald-400 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-950 uppercase shadow"
+      >
+        ★ {{ t('MODEL COVER', 'COPERTINA') }}
+      </span>
+      <span
+          v-else-if="globalIdx === 0"
           class="absolute top-1.5 left-1.5 rounded bg-cyan-500 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-950 uppercase"
       >
         COVER
@@ -78,6 +87,33 @@ function handleFolderChange(e: Event) {
           → {{ sil.fitKey }}
         </option>
       </select>
+
+      <button
+          v-if="silhouettes.length > 0 && folder"
+          type="button"
+          :disabled="busy || isSilhouetteCover"
+          class="w-full rounded px-1.5 py-1 text-[10px] font-bold transition"
+          :class="
+            isSilhouetteCover
+              ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
+              : 'bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-500/30 hover:bg-cyan-500/30 disabled:opacity-40'
+          "
+          :title="
+            t(
+              'Set this photo as the category card cover for this silhouette',
+              'Imposta questa foto come copertina della card modello nella categoria'
+            )
+          "
+          @click="emit('set-cover')"
+      >
+        {{
+          isSettingCover
+            ? t('Updating...', 'Salvataggio...')
+            : isSilhouetteCover
+              ? t('★ Active Cover', '★ Copertina Attiva')
+              : t('★ Use as Cover', '★ Usa come Copertina')
+        }}
+      </button>
 
       <div class="flex items-center justify-between gap-1">
         <div class="flex gap-1">

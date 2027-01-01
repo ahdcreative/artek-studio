@@ -315,6 +315,7 @@ async function handleSilhouettesUpdated() {
             :next-sort-order="nextSortOrder"
             :silhouettes="silhouettesForActiveType"
             @saved="handleColorSaved"
+            @cover-updated="handleSilhouettesUpdated"
             @deleted="handleColorDeleted"
             @reset="selectedId = null"
         />
